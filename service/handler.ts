@@ -19,10 +19,14 @@ export interface Settings {
 
 const MIN_SECRET = 24;
 const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
 
 async function sameSecret(given: string, expected: string): Promise<boolean> {
-  const hash = async (s: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+  const hash = async (s: string) =>
+    new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
   const [a, b] = await Promise.all([hash(given), hash(expected)]);
   return a.reduce((diff, byte, i) => diff | (byte ^ b[i]), 0) === 0;
 }
@@ -36,7 +40,9 @@ function readTravellers(body: Record<string, unknown>, partySize: number): Trave
   if (adults === undefined && children === undefined) return null;
   const ok = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
   if (!ok(adults) || !ok(children) || adults + children !== partySize) {
-    throw new RangeError(`adults and children must be whole numbers that add up to the party size (${partySize})`);
+    throw new RangeError(
+      `adults and children must be whole numbers that add up to the party size (${partySize})`,
+    );
   }
   return { adults, children };
 }
@@ -46,20 +52,24 @@ export function seatWarnings(o: Option, others: LatestSuggestion[]) {
     const same = others.flatMap((s) =>
       s.offered_flights
         .filter((x) => x.flight_no === f.flight_no && x.departure_datetime === f.departure_datetime)
-        .map((x) => ({ booking_id: s.booking_id, seats: x.seats }))
+        .map((x) => ({ booking_id: s.booking_id, seats: x.seats })),
     );
     if (!same.length) return [];
     const offered = f.seats_needed + same.reduce((n, x) => n + x.seats, 0);
     const over = offered > f.open_seats_total;
-    return [{
-      flight_no: f.flight_no,
-      also_offered_to: same.map((x) => x.booking_id),
-      seats_offered: offered,
-      open_seats_total: f.open_seats_total,
-      more_offered_than_open: over,
-      message: `${same.length} other booking(s) are offered seats on ${f.flight_no}. ${offered} seats offered, ${f.open_seats_total} open.` +
-        (over ? " Not everyone will fit." : "") + " Check seats before booking.",
-    }];
+    return [
+      {
+        flight_no: f.flight_no,
+        also_offered_to: same.map((x) => x.booking_id),
+        seats_offered: offered,
+        open_seats_total: f.open_seats_total,
+        more_offered_than_open: over,
+        message:
+          `${same.length} other booking(s) are offered seats on ${f.flight_no}. ${offered} seats offered, ${f.open_seats_total} open.` +
+          (over ? " Not everyone will fit." : "") +
+          " Check seats before booking.",
+      },
+    ];
   });
 }
 
@@ -84,26 +94,52 @@ async function confirm(body: Record<string, unknown>, s: Settings): Promise<Resp
   if (typeof id !== "string" || !Number.isInteger(suggestion_id) || !Array.isArray(ticks)) {
     return json(400, { error: "send a booking_id, a suggestion_id and ticks" });
   }
-  const approvedBy = typeof approved_by === "string" && approved_by.trim() ? approved_by.trim().slice(0, 80) : null;
+  const approvedBy =
+    typeof approved_by === "string" && approved_by.trim() ? approved_by.trim().slice(0, 80) : null;
   try {
     const [row] = await s.db.waiting(id);
-    if (!row) return json(409, { result: "already_confirmed", error: "This booking is not on the waiting list. It may already be confirmed." });
-    const flights = withoutConfirmed(await s.db.flights(row.origin_airport, row.destination_airport), await s.db.confirmedSeats());
+    if (!row)
+      return json(409, {
+        result: "already_confirmed",
+        error: "This booking is not on the waiting list. It may already be confirmed.",
+      });
+    const flights = withoutConfirmed(
+      await s.db.flights(row.origin_airport, row.destination_airport),
+      await s.db.confirmedSeats(),
+    );
     const current = pageRow(row, flights, s.asOf || denverNow()).suggestion;
     if (!current) return json(409, { result: "unavailable", error: unavailable });
-    if (current.suggestion_id !== suggestion_id) return json(409, { result: "changed", error: "The suggestion has changed. Check the new one before you confirm." });
+    if (current.suggestion_id !== suggestion_id)
+      return json(409, {
+        result: "changed",
+        error: "The suggestion has changed. Check the new one before you confirm.",
+      });
 
     const needed = neededTicks(row, current.option);
     const missing = needed.filter((t) => !ticks.includes(t.id));
-    if (missing.length) return json(422, { result: "not_ticked", error: `Tick first: ${missing.map((t) => t.text).join(" ")}` });
-    if (current.option?.needs_lead_approval && !approvedBy) return json(422, { result: "no_lead", error: "Enter the lead who approved this." });
+    if (missing.length)
+      return json(422, {
+        result: "not_ticked",
+        error: `Tick first: ${missing.map((t) => t.text).join(" ")}`,
+      });
+    if (current.option?.needs_lead_approval && !approvedBy)
+      return json(422, { result: "no_lead", error: "Enter the lead who approved this." });
 
     const result = await s.db.confirm({
-      bookingId: id, suggestionId: suggestion_id as number, ticks: needed, approvedBy,
+      bookingId: id,
+      suggestionId: suggestion_id as number,
+      ticks: needed,
+      approvedBy,
       seconds: typeof seconds === "number" && seconds >= 0 && seconds < 86400 ? Math.round(seconds) : null,
     });
-    if (result === "confirmed") return json(200, { result, booking_id: id, suggestion_status: current.suggestion_status });
-    const why = { already_confirmed: "This booking is already confirmed.", changed: "The suggestion has changed. Check the new one before you confirm.", unavailable, not_found: "booking not found" }[result];
+    if (result === "confirmed")
+      return json(200, { result, booking_id: id, suggestion_status: current.suggestion_status });
+    const why = {
+      already_confirmed: "This booking is already confirmed.",
+      changed: "The suggestion has changed. Check the new one before you confirm.",
+      unavailable,
+      not_found: "booking not found",
+    }[result];
     return json(409, { result, error: why });
   } catch (e) {
     console.error((e as Error).message);
@@ -115,19 +151,21 @@ export async function handle(req: Request, s: Settings): Promise<Response> {
   if (!s.serviceSecret || s.serviceSecret.length < MIN_SECRET) {
     return json(503, { error: `SERVICE_SECRET is missing or shorter than ${MIN_SECRET} characters` });
   }
-  if (!(await sameSecret(req.headers.get("x-service-secret") ?? "", s.serviceSecret))) return json(401, { error: "not allowed" });
+  if (!(await sameSecret(req.headers.get("x-service-secret") ?? "", s.serviceSecret)))
+    return json(401, { error: "not allowed" });
   if (s.asOf && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(s.asOf)) {
     return json(503, { error: "AS_OF must look like 2026-11-18T00:00:00" });
   }
   if (req.method !== "POST") return json(405, { error: "use POST" });
 
-  const body = await req.json().catch(() => null) as Record<string, unknown> | null;
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (body?.action === "queue") return queue(s);
   if (body?.action === "confirm") return confirm(body, s);
   if (body?.action !== undefined) return json(400, { error: "unknown action" });
 
   const id = body?.booking_id;
-  if (!body || typeof id !== "string" || !/^[A-Za-z0-9-]{1,40}$/.test(id)) return json(400, { error: "send a booking_id" });
+  if (!body || typeof id !== "string" || !/^[A-Za-z0-9-]{1,40}$/.test(id))
+    return json(400, { error: "send a booking_id" });
 
   try {
     const booking = await s.db.booking(id);
@@ -138,7 +176,10 @@ export async function handle(req: Request, s: Settings): Promise<Response> {
     const asOf = s.asOf || denverNow();
     const late = asOf > WINDOW_END;
 
-    const flights = withoutConfirmed(await s.db.flights(booking.origin_airport, booking.destination_airport), await s.db.confirmedSeats());
+    const flights = withoutConfirmed(
+      await s.db.flights(booking.origin_airport, booking.destination_airport),
+      await s.db.confirmedSeats(),
+    );
     const usable = late ? [] : usableFlights(booking, flights, asOf);
     const options = seatingOptions(usable, booking.party_size, travellers);
 
@@ -146,7 +187,8 @@ export async function handle(req: Request, s: Settings): Promise<Response> {
 
     if (!options.length) {
       const flags = flagsFor(booking, null);
-      const blockedByAdults = !late && travellers !== null && seatingOptions(usable, booking.party_size).length > 0;
+      const blockedByAdults =
+        !late && travellers !== null && seatingOptions(usable, booking.party_size).length > 0;
       const row = {
         ...shared,
         outcome: "no flight works",
@@ -156,16 +198,28 @@ export async function handle(req: Request, s: Settings): Promise<Response> {
         fare_result: fareResult(booking, null),
         flags,
         agent_must_confirm: ["The handoff draft is correct, then send it."],
-        handoff: handoff(booking, usable, flags, late ? "deadline" : blockedByAdults ? "one adult" : "no seats"),
+        handoff: handoff(
+          booking,
+          usable,
+          flags,
+          late ? "deadline" : blockedByAdults ? "one adult" : "no seats",
+        ),
       };
       const id = await s.db.save(row);
-      return json(200, { suggestion_id: id, ...row, page_row: pageRow({ ...waiting, suggestion: { id, ...row } }, flights, asOf) });
+      return json(200, {
+        suggestion_id: id,
+        ...row,
+        page_row: pageRow({ ...waiting, suggestion: { id, ...row } }, flights, asOf),
+      });
     }
 
     const pick = await pickOption(s.model, booking, options, travellers);
     const second = runnerUp(options, pick.option);
-    const offered: OfferedFlight[] = pick.option.flights
-      .map((f) => ({ flight_no: f.flight_no, departure_datetime: f.departure_datetime, seats: f.seats_needed }));
+    const offered: OfferedFlight[] = pick.option.flights.map((f) => ({
+      flight_no: f.flight_no,
+      departure_datetime: f.departure_datetime,
+      seats: f.seats_needed,
+    }));
     const row = {
       ...shared,
       outcome: "suggested",
@@ -190,7 +244,12 @@ export async function handle(req: Request, s: Settings): Promise<Response> {
     const suggestionId = await s.db.save(row);
     const warnings = seatWarnings(pick.option, await s.db.otherOffers(booking.booking_id));
     if (warnings.length) await s.db.saveWarnings(suggestionId, warnings);
-    return json(200, { suggestion_id: suggestionId, ...row, seat_warnings: warnings, page_row: pageRow({ ...waiting, suggestion: { id: suggestionId, ...row } }, flights, asOf) });
+    return json(200, {
+      suggestion_id: suggestionId,
+      ...row,
+      seat_warnings: warnings,
+      page_row: pageRow({ ...waiting, suggestion: { id: suggestionId, ...row } }, flights, asOf),
+    });
   } catch (e) {
     if (e instanceof RangeError) return json(400, { error: e.message });
     console.error((e as Error).message);

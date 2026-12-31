@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getQueue, getSuggestion, type PageBooking } from "./service.ts";
 
 const AT_ONCE = 2;
-const without = <T,>(set: Set<T>, x: T) => new Set([...set].filter((y) => y !== x));
+const without = <T>(set: Set<T>, x: T) => new Set([...set].filter((y) => y !== x));
 
 /**
  * Loads the list in one call, then asks the service for a suggestion on every row that has none.

@@ -15,7 +15,7 @@ for (const booking_id of ids) {
     headers: { "Content-Type": "application/json", "x-service-secret": secret },
     body: JSON.stringify({ booking_id }),
   });
-  const body = await res.json() as Record<string, unknown>;
+  const body = (await res.json()) as Record<string, unknown>;
   if (!args.includes("--full")) delete body.options;
   console.log(`\n=== ${booking_id} (HTTP ${res.status})\n${JSON.stringify(body, null, 2)}`);
 }

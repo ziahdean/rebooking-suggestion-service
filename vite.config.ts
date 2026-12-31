@@ -18,7 +18,8 @@ export default defineConfig(({ mode }) => {
   // Real environment values win over .env, so the demo can point somewhere else.
   const env = { ...loadEnv(mode, process.cwd(), ""), ...process.env };
   const target = env.SERVICE_URL || `${env.SUPABASE_URL}/functions/v1/suggest-rebooking`;
-  if (!env.SERVICE_SECRET || !/^https?:/.test(target)) throw new Error("Set SUPABASE_URL (or SERVICE_URL) and SERVICE_SECRET in .env. See README.md.");
+  if (!env.SERVICE_SECRET || !/^https?:/.test(target))
+    throw new Error("Set SUPABASE_URL (or SERVICE_URL) and SERVICE_SECRET in .env. See README.md.");
   const url = new URL(target);
   return {
     root: "page",
@@ -29,7 +30,12 @@ export default defineConfig(({ mode }) => {
       host: "127.0.0.1",
       port: 5173,
       proxy: {
-        "/rebooking-service": { target: url.origin, changeOrigin: true, rewrite: () => url.pathname, headers: { "x-service-secret": env.SERVICE_SECRET } },
+        "/rebooking-service": {
+          target: url.origin,
+          changeOrigin: true,
+          rewrite: () => url.pathname,
+          headers: { "x-service-secret": env.SERVICE_SECRET },
+        },
       },
     },
   };
