@@ -31,6 +31,8 @@ export interface Flight {
   base_fare_usd: number;
   flight_status: string;
   weather_risk_flag: boolean;
+  /** Seats already given to confirmed bookings. open_seats_total is what is left after them. */
+  confirmed_seats?: number;
 }
 
 /** Marked by the agent. The files do not say who is a child (spec OQ6). */
@@ -56,6 +58,7 @@ export interface OptionFlight {
   base_fare_usd: number;
   open_seats_total: number;
   open_seats_adjacent_max: number;
+  confirmed_seats: number;
   seats_needed: number;
   groups: Group[];
 }

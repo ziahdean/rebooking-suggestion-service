@@ -1,11 +1,26 @@
-import type { Booking, Flight } from "./types.ts";
+import type { Booking, Flight, LocalTime } from "./types.ts";
 
 export interface OfferedFlight { flight_no: string; departure_datetime: string; seats: number }
 export interface LatestSuggestion { booking_id: string; offered_flights: OfferedFlight[] }
 
+/** One row of the waiting_bookings view. It has the passenger name, so it goes to the agent and never to the model. */
+export interface WaitingRow extends Booking {
+  lead_passenger_name: string;
+  cancellation_time: LocalTime;
+  suggestion: Record<string, any> | null;
+}
+export interface TakenSeats { flight_no: string; departure_datetime: LocalTime; seats: number }
+export interface Confirmation { bookingId: string; suggestionId: number; ticks: unknown[]; approvedBy: string | null; seconds: number | null }
+export type ConfirmResult = "confirmed" | "already_confirmed" | "changed" | "unavailable" | "not_found";
+
 export interface Db {
   booking(id: string): Promise<Booking | null>;
-  flights(origin: string, destination: string): Promise<Flight[]>;
+  /** Flights for one route, or every flight. */
+  flights(origin?: string, destination?: string): Promise<Flight[]>;
+  /** Bookings no agent has confirmed, newest cancellation first. */
+  waiting(id?: string): Promise<WaitingRow[]>;
+  confirmedSeats(): Promise<TakenSeats[]>;
+  confirm(c: Confirmation): Promise<ConfirmResult>;
   save(row: Record<string, unknown>): Promise<number>;
   otherOffers(bookingId: string): Promise<LatestSuggestion[]>;
   saveWarnings(id: number, warnings: unknown[]): Promise<void>;
@@ -50,13 +65,20 @@ export function supabaseDb(url: string, key: string, doFetch: typeof fetch = fet
       return { ...booking, agent_note: redactName(booking.agent_note, lead_passenger_name) };
     },
     flights: (origin, destination) =>
-      call(`open_seat_availability?origin_airport=eq.${q(origin)}&destination_airport=eq.${q(destination)}&select=*`),
+      call(`open_seat_availability?select=*${origin && destination ? `&origin_airport=eq.${q(origin)}&destination_airport=eq.${q(destination)}` : ""}`),
+    waiting: (id) => call(`waiting_bookings?select=*&order=cancellation_time.desc,booking_id${id ? `&booking_id=eq.${q(id)}` : ""}`),
+    confirmedSeats: () => call("confirmed_seats?select=*"),
+    confirm: (c) =>
+      call("rpc/confirm_suggestion", "POST", {
+        p_booking_id: c.bookingId, p_suggestion_id: c.suggestionId, p_confirmations: c.ticks,
+        p_approved_by: c.approvedBy, p_seconds: c.seconds,
+      }),
     async save(row) {
       const [saved] = await call("rebooking_suggestions?select=id", "POST", row);
       return saved.id;
     },
     otherOffers: (bookingId) =>
-      call(`latest_suggestions?booking_id=neq.${q(bookingId)}&outcome=eq.suggested&status=neq.${q("declined by agent")}&select=booking_id,offered_flights`),
+      call(`latest_suggestions?booking_id=neq.${q(bookingId)}&outcome=eq.suggested&status=eq.${q("needs agent confirmation")}&select=booking_id,offered_flights`),
     async saveWarnings(id, warnings) {
       await call(`rebooking_suggestions?id=eq.${id}&select=id`, "PATCH", { seat_warnings: warnings });
     },

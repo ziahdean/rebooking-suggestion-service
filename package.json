@@ -6,13 +6,23 @@
     "node": ">=22.18"
   },
   "scripts": {
+    "start": "vite",
+    "service": "node scripts/run_service.ts",
+    "demo": "node scripts/demo.ts",
     "test": "node --test service/tests/*.test.ts",
     "check": "tsc -p .",
     "load": "node scripts/load_data.ts",
     "try": "node scripts/try_live.ts"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^22.20.8",
-    "typescript": "5.9"
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "5.9",
+    "vite": "^8.4.6"
   }
 }

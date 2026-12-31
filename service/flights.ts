@@ -1,3 +1,4 @@
+import type { TakenSeats } from "./db.ts";
 import type { Booking, Flight, LocalTime } from "./types.ts";
 
 export const WINDOW_START = "2026-11-18T00:00:00";
@@ -19,4 +20,14 @@ export function usableFlights(booking: Booking, flights: Flight[], asOf: LocalTi
       f.departure_datetime >= asOf
     )
     .sort((a, b) => a.departure_datetime.localeCompare(b.departure_datetime) || a.flight_no.localeCompare(b.flight_no));
+}
+
+/** Takes seats already given to confirmed bookings off each flight. The largest block can only shrink. */
+export function withoutConfirmed(flights: Flight[], taken: TakenSeats[]): Flight[] {
+  const seats = new Map(taken.map((t) => [`${t.flight_no}|${t.departure_datetime}`, t.seats]));
+  return flights.map((f) => {
+    const confirmed = seats.get(`${f.flight_no}|${f.departure_datetime}`) ?? 0;
+    const left = Math.max(0, f.open_seats_total - confirmed);
+    return { ...f, confirmed_seats: confirmed, open_seats_total: left, open_seats_adjacent_max: Math.min(f.open_seats_adjacent_max, left) };
+  });
 }
