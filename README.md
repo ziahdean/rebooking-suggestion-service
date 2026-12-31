@@ -54,7 +54,7 @@ You need Node 22.18 or later. Keys never go in this repo, and CSV files are igno
    | `OPENROUTER_API_KEY` | Your OpenRouter key |
    | `SERVICE_SECRET` | A long random value, at least 24 characters. The function refuses all requests without it. |
    | `AS_OF` | `2026-11-18T00:00:00` for this dataset. Without it the real date is used, and rule H3 stops all suggestions after 23 November 2026. |
-   | `OPENROUTER_MODEL` | Optional. Must end in `:free`. Default: `z-ai/glm-5.3:free`. |
+   | `OPENROUTER_MODEL` | Optional. One to three model names separated by commas, each ending in `:free`. OpenRouter tries the next when one is busy. The defaults are in `service/model.ts`. |
 
 6. Deploy:
 

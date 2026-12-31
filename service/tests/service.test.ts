@@ -48,12 +48,20 @@ for (const [name, answer, why] of bad) {
   });
 }
 test("A missing key or a paid model is never used", async () => {
-  for (const model of [{ apiKey: undefined, model: "a/b:free" }, { apiKey: "fake", model: "a/b" }]) {
+  for (const model of [{ apiKey: undefined, model: "a/b:free" }, { apiKey: "fake", model: "a/b" }, { apiKey: "fake", model: "a/b:free,c/d" }]) {
     const d = fakeDb(booking({ party_size: 4 }), F), m = fakeModel(good);
     const res = await handle(request({ booking_id: "TEST-1" }), settings(d.db, m, { model: { ...model, fetch: m.fetch } }));
     assert.equal((await res.json() as any).chosen_by, "fallback");
     assert.equal(m.calls.length, 0);
   }
+});
+
+test("Backup free models are sent in order, and the one that answered is recorded", async () => {
+  const d = fakeDb(booking({ party_size: 4 }), F);
+  const m = fakeModel(() => Response.json({ model: "c/d:free", choices: [{ message: { content: JSON.stringify(good) } }] }));
+  const res = await handle(request({ booking_id: "TEST-1" }), settings(d.db, m, { model: { apiKey: "fake", model: "a/b:free, c/d:free", fetch: m.fetch } }));
+  assert.deepEqual(m.calls[0].body.models, ["a/b:free", "c/d:free"]);
+  assert.equal((await res.json() as any).model_name, "c/d:free");
 });
 
 test("No usable flights: the model is not called and a lead summary is drafted", async () => {

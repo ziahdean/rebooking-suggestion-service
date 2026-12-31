@@ -1,10 +1,13 @@
 import { hasInfant, childInNote, needsWheelchair, requestCheck } from "./requests.ts";
 import type { Booking, Option, Pick, Travellers } from "./types.ts";
 
-export const DEFAULT_MODEL = "z-ai/glm-5.3:free";
+/** Free models in order. OpenRouter moves to the next when one is busy or down. */
+export const DEFAULT_MODEL = "z-ai/glm-5.3:free,prime-intellect/intellect-4:free,nvidia/nemotron-3.5-super-vl:free";
+const MAX_MODELS = 3;
 const TIMEOUT_MS = 45_000;
 const MAX_REASON = 400;
 
+/** `model` is one model name, or up to three separated by commas. */
 export interface ModelSettings { apiKey: string | undefined; model: string; fetch: typeof fetch }
 
 const SYSTEM = `You help an airline contact center agent choose one rebooking option for a cancelled booking.
@@ -75,9 +78,11 @@ export function checkAnswer(text: unknown, options: Option[]): { option: Option;
   return { option, reason };
 }
 
-async function askModel(s: ModelSettings, input: unknown): Promise<unknown> {
+async function askModel(s: ModelSettings, input: unknown): Promise<{ text: unknown; model: string }> {
   if (!s.apiKey) throw new Error("OPENROUTER_API_KEY is not set");
-  if (!s.model.endsWith(":free")) throw new Error("OPENROUTER_MODEL is not a free model");
+  const models = s.model.split(",").map((m) => m.trim()).filter(Boolean);
+  if (!models.length || models.some((m) => !m.endsWith(":free"))) throw new Error("OPENROUTER_MODEL is not a free model");
+  if (models.length > MAX_MODELS) throw new Error(`OPENROUTER_MODEL lists more than ${MAX_MODELS} models`);
   let res: Response;
   try {
     res = await s.fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -85,7 +90,7 @@ async function askModel(s: ModelSettings, input: unknown): Promise<unknown> {
       headers: { Authorization: `Bearer ${s.apiKey}`, "Content-Type": "application/json" },
       signal: AbortSignal.timeout(TIMEOUT_MS),
       body: JSON.stringify({
-        model: s.model,
+        models,
         temperature: 0,
         max_tokens: 4000,
         messages: [{ role: "system", content: SYSTEM }, { role: "user", content: JSON.stringify(input) }],
@@ -109,14 +114,14 @@ async function askModel(s: ModelSettings, input: unknown): Promise<unknown> {
   }
   if (!res.ok) throw new Error(`the model call failed with status ${res.status}`);
   const body = await res.json().catch(() => null);
-  return body?.choices?.[0]?.message?.content;
+  return { text: body?.choices?.[0]?.message?.content, model: typeof body?.model === "string" ? body.model : models[0] };
 }
 
 /** Never throws: any failure falls back to the first option and says why. */
 export async function pickOption(s: ModelSettings, b: Booking, options: Option[], t: Travellers | null): Promise<Pick> {
   try {
-    const { option, reason } = checkAnswer(await askModel(s, modelInput(b, options, t)), options);
-    return { option, reason, chosen_by: "model", model_name: s.model, fallback_reason: null };
+    const answer = await askModel(s, modelInput(b, options, t));
+    return { ...checkAnswer(answer.text, options), chosen_by: "model", model_name: answer.model, fallback_reason: null };
   } catch (e) {
     const why = (e as Error).message;
     return {
