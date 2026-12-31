@@ -1,3 +1,9 @@
 # Supabase project for the rebooking suggestion service.
 # The project ref is public. Keys never go in this file.
 project_id = "tmrahqscvqbqqpvkbzrf"
+
+# The function lives in service/, not supabase/functions/.
+[functions.suggest-rebooking]
+entrypoint = "../service/index.ts"
+# Supabase's own login check is off. The function checks the x-service-secret header itself.
+verify_jwt = false
