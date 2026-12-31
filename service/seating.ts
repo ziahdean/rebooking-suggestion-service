@@ -75,6 +75,23 @@ function bestPlan(flights: Flight[], n: number, travellers: Travellers | null): 
   return best;
 }
 
+/**
+ * Split party rule from the acceptance criteria (SPEC.md, S9). It replaces S1 step 2 and S5 for a party of
+ * four when the largest block is three: three sit together there, and the fourth takes another flight,
+ * the one that leaves closest in time.
+ */
+function threePlusOne(pool: Flight[], travellers: Travellers | null): Plan[] {
+  const time = (f: Flight) => Date.parse(`${f.departure_datetime}Z`);
+  return pool.filter((f) => f.open_seats_adjacent_max === 3).flatMap((three) =>
+    pool
+      .filter((f) => f !== three && f.open_seats_total >= 1)
+      .sort((a, b) => Math.abs(time(a) - time(three)) - Math.abs(time(b) - time(three)))
+      .slice(0, 3)
+      .map((one): Plan => ({ flights: [three, one], sizes: [[3], [1]] }))
+      .filter((p) => adultsAllow(p, 4, travellers))
+  );
+}
+
 const firstDeparture = (p: Plan) => p.flights[0].departure_datetime;
 
 function byDeparture(a: Plan, b: Plan): number {
@@ -104,11 +121,12 @@ function toOption(plan: Plan, type: OptionType, partySize: number, travellers: T
     base_fare_usd: f.base_fare_usd,
     open_seats_total: f.open_seats_total,
     open_seats_adjacent_max: f.open_seats_adjacent_max,
+    confirmed_seats: f.confirmed_seats ?? 0,
     seats_needed: plan.sizes[i].reduce((a, b) => a + b, 0),
     groups: plan.sizes[i].map((size, g): Group => {
       const seats = g === 0 ? (size === 1 ? "single seat" : "shown together in the file") : "agent must check seat map";
       if (!travellers) {
-        const who = partySize === 1 ? "The passenger" : `${size} of ${partySize} travellers. The agent agrees who with the party.`;
+        const who = partySize === 1 ? "The passenger" : `${size} of ${partySize} travellers${i === 0 && g === 0 ? ", including the lead passenger" : ""}. The agent agrees who with the party.`;
         return { size, who, adults: null, children: null, seats };
       }
       let adults = adultsToDeal > 0 ? 1 : 0;
@@ -143,8 +161,11 @@ export function seatingOptions(flights: Flight[], partySize: number, travellers:
   if (partySize > 1) {
     // Once everyone fits together, a split is worth showing only if it leaves sooner.
     const isSooner = (departure: string) => !together.length || departure < firstDeparture(together[0]);
-    const separate = noOneAloneIfAvoidable(single.filter((p) => groupCount(p) > 1 && isSooner(firstDeparture(p))));
-    if (separate.length) {
+    const split = partySize === 4 ? threePlusOne(flights.filter((f) => isSooner(f.departure_datetime)), travellers) : [];
+    const separate = split.length ? [] : noOneAloneIfAvoidable(single.filter((p) => groupCount(p) > 1 && isSooner(firstDeparture(p))));
+    if (split.length) {
+      groups.push(["two_flights", split]);
+    } else if (separate.length) {
       groups.push(["same_flight_separate_rows", separate]);
     } else {
       const pool = flights.filter((f) => isSooner(f.departure_datetime));
@@ -159,11 +180,19 @@ export function seatingOptions(flights: Flight[], partySize: number, travellers:
 
   const options: Option[] = [];
   for (const [type, plans] of groups) {
-    for (const plan of [...plans].sort(byDeparture).slice(0, MAX_PER_TYPE)) {
+    const ordered = plans.some((p) => p.flights.length === 2 && p.sizes[0][0] === 3 && partySize === 4) ? plans : [...plans].sort(byDeparture);
+    for (const plan of ordered.slice(0, MAX_PER_TYPE)) {
       options.push(toOption(plan, type, partySize, travellers, `OPT-${options.length + 1}`));
     }
   }
   return options;
+}
+
+/** All of the party on one flight in separate rows, soonest first. Shown beside a split over two flights. */
+export function sameFlightAlternative(flights: Flight[], partySize: number): Option | null {
+  const plans = flights.map((f) => bestPlan([f], partySize, null)).filter((p): p is Plan => p !== null && groupCount(p) > 1);
+  const [plan] = noOneAloneIfAvoidable(plans);
+  return plan ? toOption(plan, "same_flight_separate_rows", partySize, null, "ALT") : null;
 }
 
 /** What to show next to the chosen option: together beside a split and the reverse, else the next in order. */

@@ -30,6 +30,9 @@ export function fakeDb(b: Booking | null, flights: Flight[], others: LatestSugge
   const db: Db = {
     booking: async (id) => (b?.booking_id === id ? b : null),
     flights: async () => flights,
+    waiting: async (id) => (b && b.booking_id === id ? [{ ...b, lead_passenger_name: "T. Tester", cancellation_time: "2026-11-16T08:00:00", suggestion: null }] : []),
+    confirmedSeats: async () => [],
+    confirm: async () => "confirmed",
     save: async (row) => saved.push(row),
     otherOffers: async () => others,
     saveWarnings: async (_id, w) => void warnings.push(w),

@@ -45,6 +45,7 @@ export function agentChecklist(b: Booking, o: Option, travellers: Travellers | n
   ];
   for (const f of o.flights) {
     if (f.delayed) list.push(`${f.flight_no} is delayed. Tell the passenger and check the latest times.`);
+    if (f.confirmed_seats) list.push(`${f.flight_no} already has ${f.confirmed_seats} seat(s) confirmed for other bookings. Check the seat map for seats together.`);
     if (f.weather_risk) list.push(`${f.flight_no} has a weather risk flag. Tell the passenger.`);
     if (f.groups.some((g) => g.seats === "agent must check seat map")) {
       list.push(`${f.flight_no}: agent must check seat map. The file shows ${f.open_seats_total} open seats and at most ${f.open_seats_adjacent_max} together.`);
@@ -84,7 +85,7 @@ export function draftNotes(b: Booking, o: Option) {
       "Time of rebooking: ____",
       `Waiver used: ${b.waiver_eligible ? "yes" : "no"}.`,
       ...(o.flights.length > 1
-        ? ["Party split because no single flight in the options met the party's needs. Approved by: ____. Other booking number: ____"]
+        ? ["Party split because no single flight could seat the party together. Approved by: ____. Other booking number: ____"]
         : []),
       "Promised to the passenger: ____",
     ].join("\n"),

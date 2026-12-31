@@ -58,10 +58,23 @@ test("S4: one adult with children is never split", () => {
   assert.deepEqual(shown(f, 4, { adults: 1, children: 3 }), []);
   assert.deepEqual(shown([...f, flight("WN3", "20T18:00", 4, 4)], 4, { adults: 1, children: 3 }), ["all_together WN3:4"]);
 });
-test("S5: two and two beats three and one across two flights", () => {
-  assert.deepEqual(shown([flight("WN1", "18T18:00", 3, 3), flight("WN2", "19T08:00", 2, 2)], 4), ["two_flights WN1:2 WN2:2"]);
+test("S5: three and two beats four and one across two flights", () => {
+  assert.deepEqual(shown([flight("WN1", "18T18:00", 4, 4), flight("WN2", "19T08:00", 2, 2)], 5), ["two_flights WN1:3 WN2:2"]);
 });
-test("S5: two and two beats three and one on the same flight", () => {
+test("S9: a party of four with a best block of three is split three and one over two flights", () => {
+  const o = seatingOptions([flight("WN1", "18T14:00", 6, 2), flight("WN2", "19T07:00", 3, 3), flight("WN3", "20T07:00", 9, 2)], 4);
+  assert.deepEqual(o.map(show), ["two_flights WN2:3 WN1:1", "two_flights WN2:3 WN3:1"]);
+  assert.match(o[0].flights[0].groups[0].who, /3 of 4 .*including the lead passenger/);
+});
+test("S9: the rule covers a flight with many seats too, and only a party of four", () => {
+  const f = [flight("WN1", "18T14:00", 9, 3), flight("WN2", "18T18:00", 2, 1)];
+  assert.deepEqual(shown(f, 4), ["two_flights WN1:3 WN2:1"]);
+  assert.deepEqual(shown(f, 5), ["same_flight_separate_rows WN1:3+2"]);
+});
+test("S9: one adult with three children is still never split", () => {
+  assert.deepEqual(shown([flight("WN1", "18T14:00", 3, 3), flight("WN2", "18T18:00", 2, 1)], 4, { adults: 1, children: 3 }), []);
+});
+test("S5: with no second flight, two and two beats three and one on the same flight", () => {
   assert.deepEqual(shown([flight("WN1", "18T18:00", 7, 3)], 4), ["same_flight_separate_rows WN1:2+2"]);
 });
 test("S5: three and one is used when only one seat is left outside the block", () => {
