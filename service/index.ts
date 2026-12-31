@@ -3,7 +3,10 @@ import { supabaseDb } from "./db.ts";
 import { handle } from "./handler.ts";
 import { DEFAULT_MODEL } from "./model.ts";
 
-declare const Deno: { env: { get(name: string): string | undefined }; serve(h: (r: Request) => Promise<Response>): unknown };
+declare const Deno: {
+  env: { get(name: string): string | undefined };
+  serve(h: (r: Request) => Promise<Response>): unknown;
+};
 
 const env = (name: string) => Deno.env.get(name);
 const newKeys = env("SUPABASE_SECRET_KEYS");
@@ -15,5 +18,5 @@ Deno.serve((req) =>
     asOf: env("AS_OF"),
     model: { apiKey: env("OPENROUTER_API_KEY"), model: env("OPENROUTER_MODEL") || DEFAULT_MODEL, fetch },
     db: supabaseDb(env("SUPABASE_URL")!, databaseKey),
-  })
+  }),
 );

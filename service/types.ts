@@ -36,9 +36,13 @@ export interface Flight {
 }
 
 /** Marked by the agent. The files do not say who is a child (spec OQ6). */
-export interface Travellers { adults: number; children: number }
+export interface Travellers {
+  adults: number;
+  children: number;
+}
 
-export type OptionType = "all_together" | "same_flight_separate_rows" | "two_flights" | "three_or_more_flights";
+export type OptionType =
+  "all_together" | "same_flight_separate_rows" | "two_flights" | "three_or_more_flights";
 
 export interface Group {
   size: number;

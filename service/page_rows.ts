@@ -6,7 +6,10 @@ import { sameFlightAlternative, seatingOptions } from "./seating.ts";
 import type { Booking, Flight, LocalTime, Option } from "./types.ts";
 
 export type SuggestionStatus = "ready_to_confirm" | "split_party_confirm" | "no_option_found";
-export interface Tick { id: string; text: string }
+export interface Tick {
+  id: string;
+  text: string;
+}
 
 export interface PageSuggestion {
   suggestion_id: number;
@@ -41,16 +44,21 @@ export function neededTicks(b: Booking, option: Option | null): Tick[] {
   if (option.type !== "all_together") {
     ticks.push({
       id: "split_agreed",
-      text: option.flights.length > 1
-        ? "The party agrees to separate flights, and every child travels with one of the party's adults."
-        : "The party agrees to separate rows, and every child sits with one of the party's adults.",
+      text:
+        option.flights.length > 1
+          ? "The party agrees to separate flights, and every child travels with one of the party's adults."
+          : "The party agrees to separate rows, and every child sits with one of the party's adults.",
     });
   }
-  if (!b.waiver_eligible) ticks.push({ id: "fare_agreed", text: "The passenger has heard any fare difference and said yes." });
+  if (!b.waiver_eligible)
+    ticks.push({ id: "fare_agreed", text: "The passenger has heard any fare difference and said yes." });
   return ticks;
 }
 
-const shape = (o: Option) => o.flights.map((f) => `${f.flight_no}|${f.departure_datetime}|${f.groups.map((g) => g.size).join("+")}`).join(" ");
+const shape = (o: Option) =>
+  o.flights
+    .map((f) => `${f.flight_no}|${f.departure_datetime}|${f.groups.map((g) => g.size).join("+")}`)
+    .join(" ");
 
 /**
  * The saved suggestion is checked against the flights as they are now. If it no longer follows the rules
@@ -63,7 +71,9 @@ export function pageRow(row: WaitingRow, flights: Flight[], asOf: LocalTime): Pa
 
   const usable = asOf > WINDOW_END ? [] : usableFlights(row, flights, asOf);
   const options = seatingOptions(usable, row.party_size);
-  const option = saved.chosen_option ? options.find((o) => shape(o) === shape(saved.chosen_option)) ?? null : null;
+  const option = saved.chosen_option
+    ? (options.find((o) => shape(o) === shape(saved.chosen_option)) ?? null)
+    : null;
   if (saved.outcome === "suggested" ? !option : options.length > 0) return none;
 
   return {
@@ -72,7 +82,8 @@ export function pageRow(row: WaitingRow, flights: Flight[], asOf: LocalTime): Pa
       suggestion_id: saved.id,
       suggestion_status: statusOf(option),
       option,
-      same_flight_alternative: option && option.flights.length > 1 ? sameFlightAlternative(usable, row.party_size) : null,
+      same_flight_alternative:
+        option && option.flights.length > 1 ? sameFlightAlternative(usable, row.party_size) : null,
       reason: saved.reason,
       chosen_by: saved.chosen_by,
       model_name: saved.model_name,

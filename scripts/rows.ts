@@ -16,34 +16,67 @@ export const SPECS: Record<Source, Spec> = {
     key: ["booking_id"],
     optional: ["onward_connection_flight_no", "agent_note"],
     columns: {
-      booking_id: "text", party_size: "count", lead_passenger_name: "text", cancelled_flight_no: "text",
-      origin_airport: "airport", destination_airport: "airport", scheduled_departure: "time",
-      cancellation_time: "time", fare_class: FARES, fare_paid_usd: "money", waiver_eligible: "bool",
-      onward_connection_flight_no: "text", has_checked_bags: "bool", needs_wheelchair_assist: "bool",
-      travels_with_infant: "bool", loyalty_tier: "text", hotel_voucher_issued: "bool",
-      earliest_acceptable_departure: "time", agent_note: "text",
+      booking_id: "text",
+      party_size: "count",
+      lead_passenger_name: "text",
+      cancelled_flight_no: "text",
+      origin_airport: "airport",
+      destination_airport: "airport",
+      scheduled_departure: "time",
+      cancellation_time: "time",
+      fare_class: FARES,
+      fare_paid_usd: "money",
+      waiver_eligible: "bool",
+      onward_connection_flight_no: "text",
+      has_checked_bags: "bool",
+      needs_wheelchair_assist: "bool",
+      travels_with_infant: "bool",
+      loyalty_tier: "text",
+      hotel_voucher_issued: "bool",
+      earliest_acceptable_departure: "time",
+      agent_note: "text",
     },
   },
   open_seat_availability: {
     key: ["flight_no", "departure_datetime"],
     optional: [],
     columns: {
-      flight_no: "text", origin_airport: "airport", destination_airport: "airport", departure_datetime: "time",
-      arrival_datetime: "time", aircraft_type: "text", open_seats_total: "count", open_seats_adjacent_max: "count",
-      fare_class_open: FARES, base_fare_usd: "money", flight_status: ["scheduled", "delayed", "cancelled"],
+      flight_no: "text",
+      origin_airport: "airport",
+      destination_airport: "airport",
+      departure_datetime: "time",
+      arrival_datetime: "time",
+      aircraft_type: "text",
+      open_seats_total: "count",
+      open_seats_adjacent_max: "count",
+      fare_class_open: FARES,
+      base_fare_usd: "money",
+      flight_status: ["scheduled", "delayed", "cancelled"],
       weather_risk_flag: "bool",
     },
   },
 };
 
 export type Value = string | number | boolean | null;
-export interface Rejected { line_number: number; reason: string; raw_row: Record<string, unknown> }
-export interface ParseResult { read: number; rows: Record<string, Value>[]; rejected: Rejected[] }
+export interface Rejected {
+  line_number: number;
+  reason: string;
+  raw_row: Record<string, unknown>;
+}
+export interface ParseResult {
+  read: number;
+  rows: Record<string, Value>[];
+  rejected: Rejected[];
+}
 
 /** Quoted fields, doubled quotes and line breaks inside quotes are supported. */
 export function parseCsv(text: string): { line: number; cells: string[] }[] {
   const out: { line: number; cells: string[] }[] = [];
-  let cells: string[] = [], cell = "", quoted = false, line = 1, start = 1;
+  let cells: string[] = [],
+    cell = "",
+    quoted = false,
+    line = 1,
+    start = 1;
   const endRow = () => {
     cells.push(cell);
     if (cells.length > 1 || cells[0].trim() !== "") out.push({ line: start, cells });
@@ -56,12 +89,18 @@ export function parseCsv(text: string): { line: number; cells: string[] }[] {
     if (c === "\n") line++;
     if (quoted) {
       if (c !== '"') cell += c;
-      else if (s[i + 1] === '"') { cell += '"'; i++; }
-      else quoted = false;
+      else if (s[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else quoted = false;
     } else if (c === '"' && cell === "") quoted = true;
-    else if (c === ",") { cells.push(cell); cell = ""; }
-    else if (c === "\n") { endRow(); start = line; }
-    else if (c !== "\r") cell += c;
+    else if (c === ",") {
+      cells.push(cell);
+      cell = "";
+    } else if (c === "\n") {
+      endRow();
+      start = line;
+    } else if (c !== "\r") cell += c;
   }
   if (cell !== "" || cells.length) endRow();
   return out;
@@ -79,13 +118,19 @@ export function localTime(v: string): string | null {
 function convert(v: string, kind: Kind): Value | undefined {
   if (typeof kind !== "string") return kind.includes(v) ? v : undefined;
   switch (kind) {
-    case "text": return v;
-    case "airport": return /^[A-Z]{3}$/.test(v) ? v : undefined;
-    case "time": return localTime(v) ?? undefined;
-    case "count": return /^\d+$/.test(v) ? Number(v) : undefined;
+    case "text":
+      return v;
+    case "airport":
+      return /^[A-Z]{3}$/.test(v) ? v : undefined;
+    case "time":
+      return localTime(v) ?? undefined;
+    case "count":
+      return /^\d+$/.test(v) ? Number(v) : undefined;
     // Money stays text so no cents are lost on the way to numeric(10,2).
-    case "money": return /^\d+(\.\d{1,2})?$/.test(v) ? v : undefined;
-    case "bool": return v === "true" ? true : v === "false" ? false : undefined;
+    case "money":
+      return /^\d+(\.\d{1,2})?$/.test(v) ? v : undefined;
+    case "bool":
+      return v === "true" ? true : v === "false" ? false : undefined;
   }
 }
 
@@ -104,8 +149,15 @@ export function checkRows(source: Source, text: string): ParseResult {
   for (const { line, cells } of body) {
     if (cells.length !== found.length) {
       // Columns may have shifted, so a booking row could hold the name anywhere. Keep only the ID.
-      const raw = source === "cancelled_bookings" ? { [found[0]]: cells[0] } : Object.fromEntries(cells.map((c, i) => [found[i] ?? `extra_${i}`, c]));
-      rejected.push({ line_number: line, reason: `incomplete or malformed row: ${cells.length} of ${found.length} columns`, raw_row: raw });
+      const raw =
+        source === "cancelled_bookings"
+          ? { [found[0]]: cells[0] }
+          : Object.fromEntries(cells.map((c, i) => [found[i] ?? `extra_${i}`, c]));
+      rejected.push({
+        line_number: line,
+        reason: `incomplete or malformed row: ${cells.length} of ${found.length} columns`,
+        raw_row: raw,
+      });
       continue;
     }
     const raw = Object.fromEntries(found.map((n, i) => [n, cells[i].trim()]));
